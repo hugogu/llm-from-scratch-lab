@@ -39,22 +39,23 @@ forward pass you wrote"), but you gain production-readiness.
 ## Expected output (truncated)
 
 ```
-[step_13] trainable params: 12,288 / 705,344  (1.74%)
+[step_13] trainable params: 128 / 102,842  (0.12%)
 [step_13] starting training...
-{'loss': 4.5, 'epoch': 0.5}
-{'loss': 3.2, 'epoch': 1.0}
-{'loss': 2.6, 'epoch': 1.5}
-{'loss': 2.1, 'epoch': 2.0}
-{'loss': 1.8, 'epoch': 2.5}
-{'loss': 1.6, 'epoch': 3.0}
+{'loss': '10.17', 'epoch': '0.7692'}
+{'loss': '10.17', 'epoch': '1.538'}
+{'loss': '10.18', 'epoch': '2.308'}
+{'train_loss': '10.17', 'epoch': '3'}
 
 [step_13] generations after SFT:
-  → 'bonj'  ← garbage (only ~100 examples; real datasets are 50k+)
-  → 'HEL'   ← copying the pattern
-  → 'o'     ← mostly noise
+   → '...gibberish text...'
+   → '...mostly unrelated text...'
+   → '...noise...'
 ```
 
-With 100 examples, the model barely generalizes. Same caveat as step 11.
+Notes:
+- Exact numbers are environment/model-version dependent; treat the block above as representative, not deterministic.
+- This script uses `sshleifer/tiny-gpt2` and only 100 toy examples, so outputs are usually noisy and do not generalize.
+- If you switch to `gpt2`/`distilgpt2`, use more data, or increase LoRA capacity, the behavior will look closer to meaningful instruction following.
 
 ## Experiments to try
 

@@ -15,6 +15,7 @@ Run:
 from __future__ import annotations
 from pathlib import Path
 import torch
+import random
 from datasets import Dataset
 from transformers import AutoTokenizer, AutoModelForCausalLM, TrainingArguments, Trainer, DataCollatorForLanguageModeling
 from peft import LoraConfig, get_peft_model, TaskType
@@ -33,6 +34,11 @@ PROMPT_TPL = "Instruction: {instruction}\nInput: {input}\nResponse: {output}"
 
 
 def main():
+    random.seed(0)
+    torch.manual_seed(0)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(0)
+
     # Tiny model — runs on CPU in a minute. Swap to "gpt2" or "sshleifer/tiny-gpt2" for variety.
     model_name = "sshleifer/tiny-gpt2"
     tokenizer = AutoTokenizer.from_pretrained(model_name)
@@ -89,10 +95,11 @@ def main():
     # --- Inference: try a few prompts ---
     print("\n[step_13] generations after SFT:")
     model.eval()
+    model_device = next(model.parameters()).device
     for prompt in ["Instruction: Translate to French\nInput: please\nResponse: ",
                    "Instruction: Capitalize\nInput: deep learning\nResponse: ",
                    "Instruction: Reverse the string\nInput: hello world\nResponse: "]:
-        ids = tokenizer(prompt, return_tensors="pt").input_ids
+        ids = tokenizer(prompt, return_tensors="pt").input_ids.to(model_device)
         with torch.no_grad():
             out = model.generate(ids, max_new_tokens=20, do_sample=True, temperature=0.7)
         gen = tokenizer.decode(out[0], skip_special_tokens=True)
