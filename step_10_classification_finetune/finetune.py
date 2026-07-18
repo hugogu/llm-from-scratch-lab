@@ -46,15 +46,21 @@ class Classifier(nn.Module):
             for p in self.backbone.parameters():
                 p.requires_grad_(False)
 
-    def forward(self, idx):
-        # Get hidden states from backbone (before LM head)
-        T = idx.size(1)
-        x = self.backbone.tok(idx) + self.backbone.pos(torch.arange(T, device=idx.device))
+    def _forward_one(self, idx_one: torch.Tensor) -> torch.Tensor:
+        """Forward one sample through the backbone and return class logits."""
+        T = idx_one.size(1)
+        x = self.backbone.tok(idx_one) + self.backbone.pos(torch.arange(T, device=idx_one.device))
         for b in self.backbone.blocks:
             x = b(x)
         x = self.backbone.ln_f(x)
-        # Use last position's hidden state for classification (causal LM convention)
-        return self.head(x[:, -1, :])
+        return self.head(x[:, -1, :]).squeeze(0)
+
+    def forward(self, idx):
+        if idx.dim() == 1:
+            idx = idx.unsqueeze(0)
+        # Backbone attention in this lab stack operates on one sample at a time.
+        logits = [self._forward_one(row.unsqueeze(0)) for row in idx]
+        return torch.stack(logits, dim=0)
 
 
 def train_classifier(strategy: str, epochs: int = 40) -> tuple[list[float], float]:
@@ -63,10 +69,15 @@ def train_classifier(strategy: str, epochs: int = 40) -> tuple[list[float], floa
     # Build text+label tensors from the toy dataset
     text = " ".join(t for t, _ in SENTIMENT_DATA)
     ids, itos = char_tokenizer(text)
-    stoi = {c: i for i, c in enumerate(itos.values())}
-    # Char-level encoding per sample (variable length)
-    X = torch.tensor([char_tokenizer(t)[0] for t, _ in SENTIMENT_DATA], dtype=torch.long)
-    X = F.pad(X, (0, MAX_LEN - X.size(1)))  # right-pad to MAX_LEN
+    stoi = {c: i for i, c in itos.items()}
+
+    # Char-level encode each sample with the SAME vocabulary, then pad/truncate.
+    encoded = []
+    for t, _ in SENTIMENT_DATA:
+        row = [stoi[ch] for ch in t if ch in stoi][:MAX_LEN]
+        row += [0] * (MAX_LEN - len(row))
+        encoded.append(row)
+    X = torch.tensor(encoded, dtype=torch.long)
     y = torch.tensor([lbl for _, lbl in SENTIMENT_DATA], dtype=torch.long)
 
     # Init backbone from scratch (we don't have a pretrained checkpoint for this lab)
