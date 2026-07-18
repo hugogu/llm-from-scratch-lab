@@ -29,7 +29,7 @@ BETA = 0.1
 MAX_LEN = 96
 
 
-def build_pref_corpus(policy, ref, prompts, completions, stoi):
+def build_pref_corpus(model, prompts, completions, stoi, track_grad: bool = True):
     """For each (prompt, completion), compute log_prob of completion tokens
     under the given model. Returns (T,) tensor of log-probs summed over completion tokens."""
     # Concatenate prompt + completion
@@ -39,13 +39,17 @@ def build_pref_corpus(policy, ref, prompts, completions, stoi):
     prompt_ids = torch.tensor([stoi.get(c, 0) for c in prompts], dtype=torch.long)
     n_prompt = min(prompt_ids.size(0), full_ids.size(1) - 1)
 
-    with torch.no_grad():
-        logits = policy(full_ids)[0]  # (T, vocab)
+    with torch.set_grad_enabled(track_grad):
+        logits = model(full_ids)[0]  # (T, vocab)
         log_probs = F.log_softmax(logits, dim=-1)
         # Log-prob of each target token (shifted by 1: predict next token)
         target_ids = full_ids[0, 1:]
+        pred_log_probs = log_probs[:-1]
         # Only the completion part contributes to the loss
-        completion_log_probs = log_probs[n_prompt - 1:, target_ids[n_prompt - 1:]]
+        start = max(n_prompt - 1, 0)
+        pos = torch.arange(start, pred_log_probs.size(0))
+        tok = target_ids[start:]
+        completion_log_probs = pred_log_probs[pos, tok]
         return completion_log_probs.sum()
 
 
@@ -53,11 +57,10 @@ def dpo_loss(policy, ref, batch, stoi, beta=BETA) -> torch.Tensor:
     """One DPO loss over a batch of preference triples."""
     losses = []
     for prompt, chosen, rejected in batch:
-        lp_chosen_pol = build_pref_corpus(policy, ref, prompt, chosen, stoi)
-        lp_rejected_pol = build_pref_corpus(policy, ref, prompt, rejected, stoi)
-        with torch.no_grad():
-            lp_chosen_ref = build_pref_corpus(ref, policy, prompt, chosen, stoi)  # reuse for log-prob
-            lp_rejected_ref = build_pref_corpus(ref, policy, prompt, rejected, stoi)
+        lp_chosen_pol = build_pref_corpus(policy, prompt, chosen, stoi, track_grad=True)
+        lp_rejected_pol = build_pref_corpus(policy, prompt, rejected, stoi, track_grad=True)
+        lp_chosen_ref = build_pref_corpus(ref, prompt, chosen, stoi, track_grad=False)
+        lp_rejected_ref = build_pref_corpus(ref, prompt, rejected, stoi, track_grad=False)
         delta_pol = lp_chosen_pol - lp_rejected_pol
         delta_ref = lp_chosen_ref - lp_rejected_ref
         losses.append(-F.logsigmoid(beta * (delta_pol - delta_ref)))
@@ -87,8 +90,8 @@ def train_dpo(steps: int = 60) -> tuple[list[float], list[float]]:
         losses.append(loss.item())
         # Compute "reward margin" on a sample (chosen_logp - rejected_logp)
         with torch.no_grad():
-            m = (build_pref_corpus(policy, ref, "Describe the weather.", "It is sunny and warm today.", stoi)
-                 - build_pref_corpus(policy, ref, "Describe the weather.", "It is cold and dark.", stoi)).item()
+              m = (build_pref_corpus(policy, "Describe the weather.", "It is sunny and warm today.", stoi, track_grad=False)
+                  - build_pref_corpus(policy, "Describe the weather.", "It is cold and dark.", stoi, track_grad=False)).item()
         margins.append(m)
     return losses, margins
 

@@ -35,11 +35,11 @@ if __name__ == "__main__":
     vocab = {w: i for i, w in enumerate(sorted(set(words)))}
     token_ids = torch.tensor([vocab[w] for w in words], dtype=torch.long).unsqueeze(0)  # (1, T)
 
+    T = token_ids.size(1)
     tok_emb = nn.Embedding(len(vocab), D_MODEL)
-    pos_enc = sinusoidal_positional_encoding(MAX_LEN, D_MODEL)
+    pos_enc = sinusoidal_positional_encoding(max(MAX_LEN, T), D_MODEL)
 
     # Combine: token embedding + positional encoding
-    T = token_ids.size(1)
     x = tok_emb(token_ids) + pos_enc[:T].unsqueeze(0)
 
     print(f"[step_03] vocab size: {len(vocab)}")

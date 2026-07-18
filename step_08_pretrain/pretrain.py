@@ -53,12 +53,13 @@ class CausalMHA(nn.Module):
         self.register_buffer("mask", torch.triu(torch.ones(max_len, max_len, dtype=torch.bool), diagonal=1))
 
     def forward(self, x):
-        T = x.size(1)
-        qkv = self.qkv(x).view(T, 3, self.h, self.d_head).permute(1, 2, 0, 3)
+        B, T, _ = x.shape
+        qkv = self.qkv(x).view(B, T, 3, self.h, self.d_head).permute(2, 0, 3, 1, 4)
         Q, K, V = qkv.unbind(0)
         scores = (Q @ K.transpose(-1, -2)) / math.sqrt(self.d_head)
-        scores = scores.masked_fill(self.mask[:T, :T], float("-inf"))
-        return self.o((F.softmax(scores, dim=-1) @ V).transpose(0, 1).contiguous().view(T, -1))
+        scores = scores.masked_fill(self.mask[:T, :T].unsqueeze(0).unsqueeze(0), float("-inf"))
+        attn = F.softmax(scores, dim=-1)
+        return self.o((attn @ V).transpose(1, 2).contiguous().view(B, T, -1))
 
 
 class Block(nn.Module):
@@ -124,17 +125,17 @@ if __name__ == "__main__":
 
     # sliding window dataset: input = tokens[i:i+T], target = tokens[i+1:i+T+1]
     def make_data_loader(data: torch.Tensor, batch: int = BATCH):
-    """Returns a function that yields (x, y) random batches for training.
+        """Returns a function that yields (x, y) random batches for training.
 
-    x: tokens[i:i+MAX_LEN]
-    y: tokens[i+1:i+MAX_LEN+1]   (shifted by 1 — next-token prediction)
-    """
-    def loader():
-        ix = torch.randint(len(data) - MAX_LEN - 1, (batch,))
-        x = torch.stack([data[i:i + MAX_LEN] for i in ix])
-        y = torch.stack([data[i + 1:i + MAX_LEN + 1] for i in ix])
-        return x, y
-    return loader
+        x: tokens[i:i+MAX_LEN]
+        y: tokens[i+1:i+MAX_LEN+1]   (shifted by 1 — next-token prediction)
+        """
+        def loader():
+            ix = torch.randint(len(data) - MAX_LEN - 1, (batch,))
+            x = torch.stack([data[i:i + MAX_LEN] for i in ix])
+            y = torch.stack([data[i + 1:i + MAX_LEN + 1] for i in ix])
+            return x, y
+        return loader
 
     model = MiniGPT(len(chars), D_MODEL, N_HEADS, N_LAYERS, MAX_LEN)
     print(f"[step_08] model params: {sum(p.numel() for p in model.parameters()):,}")
