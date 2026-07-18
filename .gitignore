@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+.env
+
+# Experiment outputs
+*.pt
+*.png
+runs/
+checkpoints/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+.DS_Store
