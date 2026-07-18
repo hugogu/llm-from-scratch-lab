@@ -32,6 +32,12 @@ a "zoo" of pre-built ablations you can fork, parameterize, and run.
 | [07](./step_07_transformer_block/) | Full transformer block | Ch4 | `python block.py` |
 | [08](./step_08_pretrain/) | Pre-train mini-GPT | Ch5 | `python pretrain.py` |
 | [09](./step_09_experiment_zoo/) | Ablations (Goal B heart) | All | per-experiment scripts |
+| | | | |
+| **Fine-tuning track** | | | |
+| [10](./step_10_classification_finetune/) | Classification FT (freeze vs full) | Ch6 | `python finetune.py` |
+| [11](./step_11_instruction_finetune/) | Instruction FT (Alpaca format) | Ch7 | `python finetune.py` |
+| [12](./step_12_dpo_preference/) | DPO preference tuning | Ch8 | `python dpo.py` |
+| [13](./step_13_huggingface_framework/) | HuggingFace + LoRA + SFT (framework) | beyond book | `python hf_lora_sft.py` |
 
 ## Setup
 
@@ -55,6 +61,17 @@ python tokenize.py              # baseline run — prints token IDs + vocab stat
 Each step's README ends with a **"Experiments to try"** section —
 suggested modifications that take 5–15 minutes each and reveal a real
 property of the algorithm.
+
+## Fine-tuning track (steps 10-13)
+
+Steps 10-13 extend Goal B into fine-tuning territory:
+- **10** Classification FT (Ch6) — replace LM head, freeze vs full FT
+- **11** Instruction FT (Ch7) — same arch, Alpaca-style data
+- **12** DPO (Ch8) — preference pairs, one-line loss vs full RLHF
+- **13** HuggingFace framework — LoRA + `Trainer` doing steps 10-12 in ~30 LOC
+
+Step 13 shows the production stack. Steps 10-12 teach you what the framework
+is abstracting away so you can debug it.
 
 ## License
 

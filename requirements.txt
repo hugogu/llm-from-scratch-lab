@@ -2,3 +2,9 @@ torch>=2.0
 numpy>=1.24
 matplotlib>=3.7
 tiktoken>=0.5    # only used in step 02 as a comparison reference
+
+# Step 13 (HuggingFace)
+transformers>=4.40
+peft>=0.10
+datasets>=2.18
+accelerate>=0.27
